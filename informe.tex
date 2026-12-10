@@ -1,0 +1,65 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[spanish]{babel}
+\usepackage[margin=2.2cm]{geometry}
+\usepackage{booktabs}
+\usepackage{hyperref}
+
+\title{Preparación de datos y perfiles de recetas}
+\author{Juan Sebastian Perez -- 2459371}
+\date{Diciembre de 2026}
+
+\begin{document}
+\maketitle
+
+% Reemplaza "Integrante A" por tu nombre y ajusta la sección de IA antes de entregar.
+
+\section{Resumen}
+
+Limpiamos 231.637 recetas y dejamos 227.560 listas. Con K-means encontramos tres perfiles: \textbf{comida rápida y ligera} (54 \%), \textbf{proyectos de fin de semana} (44 \%) y \textbf{postres muy calóricos} (3 \%). Recomendamos usarlos como secciones de la app, pero llamar ``ligera'' a la primera y no ``saludable'', porque los usuarios no etiquetan como saludables a la mayoría de esas recetas.
+
+\section{Datos y limpieza}
+
+Eliminamos recetas con 0 minutos (dato faltante), con más de 1.440 minutos y con más de 5.000 kcal, además de las que no tienen pasos. En total salieron 4.077 recetas (1,8 \%). Elegimos 1.440 minutos porque con 480 se perdían 2,7 \% de recetas reales, como guisos de cocción lenta, y el pico de datos en exactamente un día sugiere valores por defecto. Food.com reporta la nutrición del total de la receta, no de una porción. Conservamos 1.816 ingredientes que aparecen en al menos 100 recetas, de un total de 14.783. Excluimos las 60.847 reseñas con rating 0, que son sin calificar. La mediana de reseñas por receta es 2, así que los promedios son poco estables.
+
+\section{Perfiles con K-means}
+
+Usamos diez variables (calorías, minutos, nutrición, pasos e ingredientes), aplicamos logaritmo a minutos y calorías y estandarizamos todo. La estandarización es obligatoria porque las escalas son muy distintas. La silueta más alta aparece en k=2, pero ese resultado se debe a 10.045 recetas atípicas, así que elegimos \textbf{k=3}, que coincide con el quiebre del método del codo.
+
+\begin{table}[h]
+\centering
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+Variable & Rápida y ligera & Postres muy calóricos & Fin de semana \\
+\midrule
+Recetas & 122.120 & 6.286 & 99.154 \\
+Calorías (kcal) & 170 & 2.485 & 492 \\
+Minutos & 25 & 48 & 62 \\
+Pasos & 7 & 11 & 13 \\
+Azúcar (\%VD) & 45 & 746 & 62 \\
+Proteína (\%VD) & 15 & 105 & 52 \\
+\bottomrule
+\end{tabular}
+\caption{Centros de los clusters en unidades originales (valores típicos). \%VD: porcentaje del valor diario.}
+\end{table}
+
+Con PCA en dos dimensiones (54,4 \% de la variación) el grupo de postres se separa con claridad, mientras que los otros dos se tocan en una frontera difusa. El cruce con variables externas muestra que los tres grupos tienen el mismo rating (4,57 a 4,58), que el 44 \% del grupo de postres tiene el tag \texttt{desserts}, y que solo el 22 \% del grupo ligero tiene el tag \texttt{healthy}. Con tres semillas distintas los grupos son casi idénticos (ARI entre 0,98 y 0,997).
+
+\section{Recomendaciones para producto}
+
+\begin{enumerate}
+\item Crear tres secciones en la app: ``Comida rápida y ligera'', ``Proyectos de fin de semana'' y ``Postres muy calóricos''.
+\item Mostrar las calorías del total de la receta, no por porción.
+\item Mostrar la calificación solo cuando la receta tenga al menos cinco reseñas.
+\end{enumerate}
+
+\section{Limitaciones}
+
+PCA explica solo el 54 \% de la variación, K-means asume grupos más definidos de los que hay, y las calificaciones se basan en pocas reseñas.
+
+\section{Herramientas de IA}
+
+Se usó Claude (Anthropic) para orientar el código y la redacción. El código fue corrido y revisado por el grupo.
+
+\end{document}

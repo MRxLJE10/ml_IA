@@ -4,6 +4,7 @@
 \usepackage[spanish]{babel}
 \usepackage[margin=2.2cm]{geometry}
 \usepackage{booktabs}
+\usepackage{graphicx}
 \usepackage{hyperref}
 
 \title{Preparación de datos y perfiles de recetas}
@@ -46,6 +47,115 @@ Proteína (\%VD) & 15 & 105 & 52 \\
 
 Con PCA en dos dimensiones (54,4 \% de la variación) el grupo de postres se separa con claridad, mientras que los otros dos se tocan en una frontera difusa. El cruce con variables externas muestra que los tres grupos tienen el mismo rating (4,57 a 4,58), que el 44 \% del grupo de postres tiene el tag \texttt{desserts}, y que solo el 22 \% del grupo ligero tiene el tag \texttt{healthy}. Con tres semillas distintas los grupos son casi idénticos (ARI entre 0,98 y 0,997).
 
+% Parte 1. Contribución del integrante B.
+\section{Clasificador automático de postres}
+
+La nutrición, la complejidad y los ingredientes permiten sugerir la etiqueta
+\texttt{desserts} de Food.com con un 77,49~\% de F1. Para evaluarlo, separamos
+el 80~\% para entrenamiento y el 20~\% para prueba manteniendo la proporción de
+postres (18,43~\% de las 227.560 recetas limpias). Usamos diez variables
+numéricas y 150 indicadores de ingredientes. La lista seleccionada cubrió al
+menos un ingrediente del 96,57~\% de las recetas de entrenamiento y el
+58,37~\% de las apariciones receta--ingrediente.
+
+\paragraph{Del árbol inicial al modelo final.}
+El árbol de profundidad 3 asignó la etiqueta de postre a una rama con más del
+64,5~\% del valor diario de azúcar, hasta el 32,5~\% de proteína y más del
+10,5~\% de grasa saturada. El 68,48~\% de las 23.872 recetas de entrenamiento
+de esa rama tenía la etiqueta. Al aumentar la profundidad de 10 a 20, la
+exactitud de entrenamiento pasó de 92,03 a 96,73~\% y la de prueba apenas
+cambió de 91,18 a 91,26~\%. Sin límite llegó a 99,997~\% en entrenamiento
+y cayó a 90,11~\% en prueba (Figura~\ref{fig:parte1-profundidad}).
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=.67\linewidth]{figuras/postres_exactitud_por_profundidad.png}
+\caption{Exactitud al variar la profundidad del árbol de postres.}
+\label{fig:parte1-profundidad}
+\end{figure}
+
+El modelo final usa entropía, profundidad máxima 20 y un mínimo de 25
+recetas por hoja, con 4.045 nodos y 2.023 hojas. Obtuvo un F1 medio de 76,44~\% en validación cruzada de
+cinco pliegues. Cada pliegue aprendió sus 150 ingredientes solo de su
+subconjunto de entrenamiento. La prueba se consultó para describir el
+sobreajuste. La elección del modelo se hizo por F1 en la validación sobre
+entrenamiento.
+
+\begin{table}[!htbp]
+\centering
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+Modelo & Exactitud & Precisión & Recall & F1 \\
+\midrule
+Clase mayoritaria & 81,57 & 0,00 & 0,00 & 0,00 \\
+Árbol inicial & 88,30 & 68,02 & 68,91 & 68,46 \\
+Árbol definitivo & \textbf{91,76} & \textbf{78,03} & \textbf{76,96} & \textbf{77,49} \\
+\bottomrule
+\end{tabular}
+\caption{Métricas de prueba (\%). Precisión, recall y F1 de la clase postre.}
+\label{tab:parte1-postres}
+\end{table}
+
+Predecir siempre la clase mayoritaria acierta el 81,57~\% y deja sin
+identificar todos los postres. El árbol ajustado mejora 9,03 puntos de F1
+frente al inicial. De 45.512 recetas de prueba, acertó 35.307 sin etiqueta
+y 6.455 con etiqueta, sugirió postre en 1.817 casos sin la etiqueta y omitió
+1.933 postres. Identifica cerca de 77 de cada 100 postres etiquetados y
+78 de cada 100 sugerencias de postre coinciden con Food.com.
+
+\paragraph{Qué usa el árbol y cómo aplicarlo.}
+Las variables de mayor importancia son azúcar (35,96~\%), sodio (15,69~\%)
+y proteína (11,66~\%). Juntas suman el 63,32~\% de la importancia asignada.
+La vainilla y su extracto son señales coherentes con
+la repostería. La cebolla también aparece entre las diez primeras y puede
+ayudar a distinguir recetas saladas. La importancia mide cuánto ayudó
+cada variable a separar las etiquetas en el árbol. Describe asociaciones
+observadas y se calcula por separado de la frecuencia. Recomendamos sugerir
+la categoría postre al publicar una receta y permitir que la persona la
+confirme o corrija. Falta evaluar el rendimiento con recetas de la app.
+
+\subsection{Reto opcional: clasificar la cocina}
+
+El filtro dejó las 27.187 recetas con exactamente una de las etiquetas
+\texttt{italian}, \texttt{mexican}, \texttt{asian}, \texttt{indian} y
+\texttt{greek}. Usamos todas las elegibles, una división estratificada
+80/20 y solo 150 indicadores de ingredientes, elegidos dentro de cada
+pliegue. De las recetas elegibles, 10.902 (40,10~\%) eran asiáticas y
+419 (1,54~\%) indias. Por ese desbalance, elegimos por F1 macro, que da
+el mismo peso a las cinco cocinas.
+
+El árbol con criterio Gini, profundidad máxima 20 y mínimo de una receta
+por hoja logró 56,04~\% de F1 macro en validación de cinco pliegues. En
+prueba obtuvo 72,71~\% de exactitud, 71,88~\% de F1 ponderado y
+58,95~\% de F1 macro, frente a
+28,95~\% del árbol inicial y 11,45~\% de la referencia mayoritaria.
+Reconoció al 89,00~\% de las recetas asiáticas, al 41,53~\% de las
+griegas y al 13,10~\% de las indias.
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=.54\linewidth]{figuras/cocinas_confusion_normalizada.png}
+\caption{Cocinas predichas por cada 100 recetas de la cocina real (filas).}
+\label{fig:parte1-cocinas}
+\end{figure}
+
+En prueba (Figura~\ref{fig:parte1-cocinas}), el mayor error por conteo fue mexicana como asiática
+(402 recetas, 30,62~\%). Por proporción, fue india como asiática
+(60 de 84, 71,43~\%). El par italiano y asiático acumuló 505 confusiones
+en ambos sentidos. En entrenamiento hubo 335 recetas indias y 8.721
+asiáticas, con ingredientes compartidos como sal, agua, ajo y cebolla.
+El desbalance, las categorías amplias y usar solo presencia de ingredientes
+pueden contribuir a estas confusiones. Las etiquetas \texttt{asian} e
+\texttt{indian} son categorías de Food.com y el filtro excluyó las
+recetas que llevaban ambas.
+
+La salsa de soja (18,54~\%), el parmesano (14,61~\%) y el feta
+(6,16~\%) fueron los ingredientes más importantes para el modelo.
+En entrenamiento su presencia relativa fue mayor, respectivamente, en
+recetas asiáticas, italianas y griegas. Recomendamos mostrar la cocina
+como sugerencia editable y permitir omitirla, especialmente por los
+errores en las cocinas india y griega.
+
 \section{Recomendaciones para producto}
 
 \begin{enumerate}
@@ -61,5 +171,7 @@ PCA explica solo el 54 \% de la variación, K-means asume grupos más definidos 
 \section{Herramientas de IA}
 
 Se usó Claude (Anthropic) para orientar el código y la redacción. El código fue corrido y revisado por el grupo.
+
+Para la Parte 1, usamos ChatGPT y ChatGPT Work para analizar el enunciado, organizar el desarrollo, inspeccionar los datos y el código existente, elaborar y revisar el código de preparación, entrenamiento y evaluación, diseñar verificaciones y visualizaciones, e interpretar los resultados y redactar la documentación. Las métricas y las gráficas proceden de ejecuciones reales sobre los datos de Food.com.
 
 \end{document}

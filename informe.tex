@@ -1,62 +1,47 @@
 \documentclass[11pt,a4paper]{article}
 \usepackage[utf8]{inputenc}
 \usepackage[T1]{fontenc}
+\usepackage{lmodern}
 \usepackage[spanish]{babel}
 \usepackage[margin=2.2cm]{geometry}
 \usepackage{booktabs}
 \usepackage{graphicx}
+\usepackage{float}
 \usepackage{hyperref}
+\renewcommand{\topfraction}{0.85}
+\renewcommand{\bottomfraction}{0.7}
+\renewcommand{\textfraction}{0.1}
+\renewcommand{\floatpagefraction}{0.85}
 
-\title{Preparación de datos y perfiles de recetas}
-\author{Juan Sebastian Perez -- 2459371}
+\title{¿Qué hay en la olla?\\[2pt]\large Informe para el equipo de producto de Olla Inteligente}
+\author{Juan Sebastián Pérez \and Miguel Ángel Uribe \and Víctor Manuel Murillo Goyes}
 \date{Diciembre de 2026}
 
 \begin{document}
 \maketitle
 
-% Reemplaza "Integrante A" por tu nombre y ajusta la sección de IA antes de entregar.
-
 \section{Resumen}
 
-Limpiamos 231.637 recetas y dejamos 227.560 listas. Con K-means encontramos tres perfiles: \textbf{comida rápida y ligera} (54 \%), \textbf{proyectos de fin de semana} (44 \%) y \textbf{postres muy calóricos} (3 \%). Recomendamos usarlos como secciones de la app, pero llamar ``ligera'' a la primera y no ``saludable'', porque los usuarios no etiquetan como saludables a la mayoría de esas recetas.
+Analizamos 227.560 recetas de Food.com para las tres funcionalidades de la app.
+\begin{enumerate}
+\item \textbf{Clasificador automático.} Un árbol de decisión reconoce cerca de 77 de cada 100 postres solo con su nutrición, su complejidad y sus ingredientes (F1 de 77,5~\%). Recomendamos sugerir la categoría al publicar una receta y dejar que el usuario la confirme.
+\item \textbf{Perfiles de recetas.} K-means encuentra tres familias: \textbf{comida rápida y ligera} (54~\%), \textbf{proyectos de fin de semana} (44~\%) y \textbf{postres muy calóricos} (3~\%). Proponemos usarlas como secciones de la app, llamando ``ligera'' y no ``saludable'' a la primera.
+\item \textbf{Recomendador ``¿te falta algo?''.} Las reglas de asociación dan al menos una sugerencia para el 98~\% de las listas de compras y aciertan el ingrediente faltante casi el doble de veces que sugerir lo más popular, siempre que se descarten reglas obvias como ``cualquier cosa $\rightarrow$ sal''.
+\end{enumerate}
 
 \section{Datos y limpieza}
 
-Eliminamos recetas con 0 minutos (dato faltante), con más de 1.440 minutos y con más de 5.000 kcal, además de las que no tienen pasos. En total salieron 4.077 recetas (1,8 \%). Elegimos 1.440 minutos porque con 480 se perdían 2,7 \% de recetas reales, como guisos de cocción lenta, y el pico de datos en exactamente un día sugiere valores por defecto. Food.com reporta la nutrición del total de la receta, no de una porción. Conservamos 1.816 ingredientes que aparecen en al menos 100 recetas, de un total de 14.783. Excluimos las 60.847 reseñas con rating 0, que son sin calificar. La mediana de reseñas por receta es 2, así que los promedios son poco estables.
+Eliminamos recetas con 0 minutos (dato faltante), con más de 1.440 minutos y con más de 5.000 kcal, además de las que no tienen pasos. En total salieron 4.077 recetas (1,8~\%). Elegimos 1.440 minutos porque con 480 se perdían 2,7~\% de recetas reales, como guisos de cocción lenta, y el pico de datos en exactamente un día sugiere valores por defecto. Food.com reporta la nutrición del total de la receta, no de una porción. Conservamos 1.816 ingredientes que aparecen en al menos 100 recetas, de un total de 14.783. Excluimos las 60.847 reseñas con rating 0, que son sin calificar. La mediana de reseñas por receta es 2, así que los promedios son poco estables.
 
-\section{Perfiles con K-means}
-
-Usamos diez variables (calorías, minutos, nutrición, pasos e ingredientes), aplicamos logaritmo a minutos y calorías y estandarizamos todo. La estandarización es obligatoria porque las escalas son muy distintas. La silueta más alta aparece en k=2, pero ese resultado se debe a 10.045 recetas atípicas, así que elegimos \textbf{k=3}, que coincide con el quiebre del método del codo.
-
-\begin{table}[h]
-\centering
-\begin{tabular}{@{}lrrr@{}}
-\toprule
-Variable & Rápida y ligera & Postres muy calóricos & Fin de semana \\
-\midrule
-Recetas & 122.120 & 6.286 & 99.154 \\
-Calorías (kcal) & 170 & 2.485 & 492 \\
-Minutos & 25 & 48 & 62 \\
-Pasos & 7 & 11 & 13 \\
-Azúcar (\%VD) & 45 & 746 & 62 \\
-Proteína (\%VD) & 15 & 105 & 52 \\
-\bottomrule
-\end{tabular}
-\caption{Centros de los clusters en unidades originales (valores típicos). \%VD: porcentaje del valor diario.}
-\end{table}
-
-Con PCA en dos dimensiones (54,4 \% de la variación) el grupo de postres se separa con claridad, mientras que los otros dos se tocan en una frontera difusa. El cruce con variables externas muestra que los tres grupos tienen el mismo rating (4,57 a 4,58), que el 44 \% del grupo de postres tiene el tag \texttt{desserts}, y que solo el 22 \% del grupo ligero tiene el tag \texttt{healthy}. Con tres semillas distintas los grupos son casi idénticos (ARI entre 0,98 y 0,997).
-
-% Parte 1. Contribución del integrante B.
 \section{Clasificador automático de postres}
 
 La nutrición, la complejidad y los ingredientes permiten sugerir la etiqueta
 \texttt{desserts} de Food.com con un 77,49~\% de F1. Para evaluarlo, separamos
 el 80~\% para entrenamiento y el 20~\% para prueba manteniendo la proporción de
 postres (18,43~\% de las 227.560 recetas limpias). Usamos diez variables
-numéricas y 150 indicadores de ingredientes. La lista seleccionada cubrió al
-menos un ingrediente del 96,57~\% de las recetas de entrenamiento y el
-58,37~\% de las apariciones receta--ingrediente.
+numéricas y 150 indicadores de ingredientes, que cubren al menos un ingrediente
+del 96,57~\% de las recetas de entrenamiento. No usamos ningún otro tag, para
+evitar fuga de información.
 
 \paragraph{Del árbol inicial al modelo final.}
 El árbol de profundidad 3 asignó la etiqueta de postre a una rama con más del
@@ -65,11 +50,11 @@ El árbol de profundidad 3 asignó la etiqueta de postre a una rama con más del
 de esa rama tenía la etiqueta. Al aumentar la profundidad de 10 a 20, la
 exactitud de entrenamiento pasó de 92,03 a 96,73~\% y la de prueba apenas
 cambió de 91,18 a 91,26~\%. Sin límite llegó a 99,997~\% en entrenamiento
-y cayó a 90,11~\% en prueba (Figura~\ref{fig:parte1-profundidad}).
+y cayó a 90,11~\% en prueba: ahí el sobreajuste es claro (Figura~\ref{fig:parte1-profundidad}).
 
 \begin{figure}[!htbp]
 \centering
-\includegraphics[width=.67\linewidth]{figuras/postres_exactitud_por_profundidad.png}
+\includegraphics[width=.5\linewidth]{figuras/postres_exactitud_por_profundidad.png}
 \caption{Exactitud al variar la profundidad del árbol de postres.}
 \label{fig:parte1-profundidad}
 \end{figure}
@@ -77,9 +62,7 @@ y cayó a 90,11~\% en prueba (Figura~\ref{fig:parte1-profundidad}).
 El modelo final usa entropía, profundidad máxima 20 y un mínimo de 25
 recetas por hoja, con 4.045 nodos y 2.023 hojas. Obtuvo un F1 medio de 76,44~\% en validación cruzada de
 cinco pliegues. Cada pliegue aprendió sus 150 ingredientes solo de su
-subconjunto de entrenamiento. La prueba se consultó para describir el
-sobreajuste. La elección del modelo se hizo por F1 en la validación sobre
-entrenamiento.
+subconjunto de entrenamiento, y la elección se hizo por F1 en esa validación.
 
 \begin{table}[!htbp]
 \centering
@@ -97,81 +80,160 @@ Clase mayoritaria & 81,57 & 0,00 & 0,00 & 0,00 \\
 \end{table}
 
 Predecir siempre la clase mayoritaria acierta el 81,57~\% y deja sin
-identificar todos los postres. El árbol ajustado mejora 9,03 puntos de F1
-frente al inicial. De 45.512 recetas de prueba, acertó 35.307 sin etiqueta
-y 6.455 con etiqueta, sugirió postre en 1.817 casos sin la etiqueta y omitió
-1.933 postres. Identifica cerca de 77 de cada 100 postres etiquetados y
-78 de cada 100 sugerencias de postre coinciden con Food.com.
-
-\paragraph{Qué usa el árbol y cómo aplicarlo.}
-Las variables de mayor importancia son azúcar (35,96~\%), sodio (15,69~\%)
-y proteína (11,66~\%). Juntas suman el 63,32~\% de la importancia asignada.
-La vainilla y su extracto son señales coherentes con
-la repostería. La cebolla también aparece entre las diez primeras y puede
-ayudar a distinguir recetas saladas. La importancia mide cuánto ayudó
-cada variable a separar las etiquetas en el árbol. Describe asociaciones
-observadas y se calcula por separado de la frecuencia. Recomendamos sugerir
-la categoría postre al publicar una receta y permitir que la persona la
-confirme o corrija. Falta evaluar el rendimiento con recetas de la app.
+identificar todos los postres: por eso la exactitud sola engaña. De 45.512
+recetas de prueba, el árbol acertó 35.307 sin etiqueta y 6.455 con etiqueta,
+sugirió postre en 1.817 casos sin la etiqueta y omitió 1.933 postres.
+Las variables más importantes son azúcar (35,96~\%), sodio (15,69~\%)
+y proteína (11,66~\%). La vainilla y su extracto son señales coherentes con
+la repostería, y la cebolla ayuda a distinguir recetas saladas.
 
 \subsection{Reto opcional: clasificar la cocina}
 
-El filtro dejó las 27.187 recetas con exactamente una de las etiquetas
+Con las 27.187 recetas que tienen exactamente una de las etiquetas
 \texttt{italian}, \texttt{mexican}, \texttt{asian}, \texttt{indian} y
-\texttt{greek}. Usamos todas las elegibles, una división estratificada
-80/20 y solo 150 indicadores de ingredientes, elegidos dentro de cada
-pliegue. De las recetas elegibles, 10.902 (40,10~\%) eran asiáticas y
-419 (1,54~\%) indias. Por ese desbalance, elegimos por F1 macro, que da
-el mismo peso a las cinco cocinas.
-
-El árbol con criterio Gini, profundidad máxima 20 y mínimo de una receta
-por hoja logró 56,04~\% de F1 macro en validación de cinco pliegues. En
-prueba obtuvo 72,71~\% de exactitud, 71,88~\% de F1 ponderado y
-58,95~\% de F1 macro, frente a
-28,95~\% del árbol inicial y 11,45~\% de la referencia mayoritaria.
-Reconoció al 89,00~\% de las recetas asiáticas, al 41,53~\% de las
-griegas y al 13,10~\% de las indias.
+\texttt{greek}, y solo 150 indicadores de ingredientes, el árbol final (Gini,
+profundidad 20) logró en prueba 72,71~\% de exactitud y 58,95~\% de F1 macro,
+frente a 11,45~\% de la referencia mayoritaria. El 40,10~\% de las recetas
+eran asiáticas y solo el 1,54~\% indias, por eso elegimos por F1 macro.
 
 \begin{figure}[!htbp]
 \centering
-\includegraphics[width=.54\linewidth]{figuras/cocinas_confusion_normalizada.png}
+\includegraphics[width=.42\linewidth]{figuras/cocinas_confusion_normalizada.png}
 \caption{Cocinas predichas por cada 100 recetas de la cocina real (filas).}
 \label{fig:parte1-cocinas}
 \end{figure}
 
-En prueba (Figura~\ref{fig:parte1-cocinas}), el mayor error por conteo fue mexicana como asiática
-(402 recetas, 30,62~\%). Por proporción, fue india como asiática
-(60 de 84, 71,43~\%). El par italiano y asiático acumuló 505 confusiones
-en ambos sentidos. En entrenamiento hubo 335 recetas indias y 8.721
-asiáticas, con ingredientes compartidos como sal, agua, ajo y cebolla.
-El desbalance, las categorías amplias y usar solo presencia de ingredientes
-pueden contribuir a estas confusiones. Las etiquetas \texttt{asian} e
-\texttt{indian} son categorías de Food.com y el filtro excluyó las
-recetas que llevaban ambas.
+El mayor error por conteo fue mexicana como asiática (402 recetas, 30,62~\%)
+y, por proporción, india como asiática (71,43~\%) (Figura~\ref{fig:parte1-cocinas}).
+Las cocinas comparten ingredientes como sal, agua, ajo y cebolla, la clase
+asiática domina el entrenamiento y la presencia de ingredientes no capta
+cantidades ni técnicas. La salsa de soja, el parmesano y el feta fueron los
+ingredientes más importantes. La cocina debe mostrarse como sugerencia
+editable, especialmente por los errores en las cocinas india y griega.
 
-La salsa de soja (18,54~\%), el parmesano (14,61~\%) y el feta
-(6,16~\%) fueron los ingredientes más importantes para el modelo.
-En entrenamiento su presencia relativa fue mayor, respectivamente, en
-recetas asiáticas, italianas y griegas. Recomendamos mostrar la cocina
-como sugerencia editable y permitir omitirla, especialmente por los
-errores en las cocinas india y griega.
+\section{Perfiles de recetas con K-means}
 
-\section{Recomendaciones para producto}
+Usamos diez variables (calorías, minutos, nutrición, pasos e ingredientes), aplicamos logaritmo a minutos y calorías y estandarizamos todo. La estandarización es obligatoria porque K-means usa distancias y las escalas son muy distintas (minutos de 1 a 1.440, ingredientes de 1 a 43). La silueta más alta aparece en k=2, pero ese resultado solo separa 10.045 recetas atípicas, así que elegimos \textbf{k=3}, que coincide con el quiebre del método del codo.
+
+\begin{table}[H]
+\centering
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+Variable & Rápida y ligera & Postres muy calóricos & Fin de semana \\
+\midrule
+Recetas & 122.120 & 6.286 & 99.154 \\
+Calorías (kcal) & 170 & 2.485 & 492 \\
+Minutos & 25 & 48 & 62 \\
+Pasos & 7 & 11 & 13 \\
+Azúcar (\%VD) & 45 & 746 & 62 \\
+Proteína (\%VD) & 15 & 105 & 52 \\
+\bottomrule
+\end{tabular}
+\caption{Centros de los clusters en unidades originales (valores típicos). \%VD: porcentaje del valor diario.}
+\end{table}
+
+Con PCA en dos dimensiones (54,4~\% de la variación) el grupo de postres se separa con claridad, mientras que los otros dos se tocan en una frontera difusa (Figura~\ref{fig:parte2-pca}).
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=.42\linewidth]{figuras/kmeans_clusters_pca.png}
+\caption{Muestra de 20.000 recetas en las dos primeras componentes principales, coloreadas por cluster.}
+\label{fig:parte2-pca}
+\end{figure}
+
+ El cruce con variables externas muestra que los tres grupos tienen el mismo rating (4,57 a 4,58), que el 44~\% del grupo de postres tiene el tag \texttt{desserts}, y que solo el 22~\% del grupo ligero tiene el tag \texttt{healthy}. Con tres semillas distintas los grupos son casi idénticos (ARI entre 0,98 y 0,997), aunque K-means depende de la inicialización y la numeración de los grupos cambia.
+
+\section{Recomendador ``¿te falta algo?''}
+
+Tratamos cada receta como una canasta de ingredientes. Con los 1.816
+ingredientes presentes en al menos 100 recetas quedaron 227.316 canastas de
+8,3 ingredientes en promedio. Apriori y FP-Growth encontraron exactamente los
+mismos itemsets con soportes de 2, 1 y 0,5~\%, pero FP-Growth fue entre 2 y 5
+veces más rápido, así que es el que recomendamos.
+
+\paragraph{Qué asociaciones encontramos.} Las reglas con mayor lift describen
+preparaciones concretas. Quien tiene harina, sal y agua tibia tiene 80 veces
+más probabilidad de usar levadura que una receta cualquiera. Canela y jengibre
+multiplican por 66 la probabilidad de clavo. Mozzarella y parmesano la
+multiplican por 49 para las láminas de lasaña, aunque solo el 11~\% de esas
+recetas las lleva. Bajar el soporte de 1~\% a 0,1~\% multiplica las reglas por
+40 (de 878 a 34.984, con confianza de 10~\%). Subir la confianza a 60~\% deja
+7.394 y llena la lista de reglas que terminan en sal.
+
+\paragraph{Reglas obvias.} Ordenadas por confianza, 12 de las 15 primeras
+reglas terminan en sal, con confianza superior a 0,93. No sirven para
+recomendar: el usuario ya tiene sal. El \textbf{lift} las delata. Como la sal
+está en el 37~\% de las recetas, ninguna regla hacia ella puede superar un
+lift de $1/0{,}37 \approx 2{,}7$ (Figura~\ref{fig:parte3-obvias}). Sal y agua
+son los únicos ingredientes cuyas reglas tienen lift mediano menor que 2, y
+los excluimos de las sugerencias.
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=.52\linewidth]{figuras/reglas_confianza_vs_lift.png}
+\caption{Cada punto es una regla. Las que terminan en sal tienen confianza alta pero lift bajo.}
+\label{fig:parte3-obvias}
+\end{figure}
+
+\paragraph{Cómo elegimos la configuración.} Generamos reglas con el 80~\% de
+las recetas y, en 3.000 recetas del 20~\% restante, escondimos un ingrediente
+y pedimos cinco sugerencias con el resto. La Tabla~\ref{tab:parte3} resume las
+configuraciones clave. La elegida acierta el ingrediente escondido casi el doble de
+veces que sugerir los ingredientes más populares y nunca gasta un lugar en sal.
+
+\begin{table}[!htbp]
+\centering
+\small
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+Estrategia & Acierto@5 & Cobertura & Listas con sal \\
+\midrule
+Cinco ingredientes más populares & 10,5 & 100,0 & 65,8 \\
+Reglas (soporte 0,1~\%, confianza 20~\%), sin filtro & 19,2 & 98,3 & 60,3 \\
+\textbf{Elegida: confianza 10~\%, lift $\geq$ 2, sin sal ni agua} & \textbf{20,0} & \textbf{98,0} & \textbf{0,0} \\
+Elegida, pero con lift $\geq$ 3 & 16,6 & 95,3 & 0,0 \\
+\bottomrule
+\end{tabular}
+\caption{Evaluación en recetas no vistas (\%). Acierto@5 cuenta los casos en
+que el ingrediente escondido (sin contar sal ni agua) aparece entre las cinco
+sugerencias. Cobertura: listas con al menos una sugerencia.}
+\label{tab:parte3}
+\end{table}
+
+Por ejemplo, para tortillas de maíz, frijoles negros, cebolla, jalapeño y
+cilantro fresco, la función \texttt{recomendar} sugiere ajo (41~\%), chile en
+polvo (36~\%) y comino molido (28~\%), entre otros. El porcentaje es la proporción de
+recetas con esos ingredientes que también llevan el sugerido.
+
+\subsection{Reto opcional: reglas por cocina}
+
+Las reglas italianas y mexicanas son casi todas distintas (289 y 293
+exclusivas, 28 compartidas, todas de repostería básica). Las italianas
+reflejan el sofrito (zanahoria, apio, cebolla) y la pareja albahaca--orégano.
+Las mexicanas reflejan la mezcla de especias en polvo y guarniciones como
+salsa y crema agria $\rightarrow$ guacamole. Con la misma lista de cebolla,
+ajo y tomates, las reglas italianas sugieren albahaca y pasta de tomate, y las
+mexicanas chile en polvo, lechuga y aguacate. Sin embargo, reemplazar las
+reglas globales por las de cada cocina bajó el acierto, porque se generan con
+unas 30 veces menos recetas. Combinarlas (primero la cocina y luego las
+globales) mejoró 1,7 puntos en la cocina mexicana y empeoró 1,7 en la
+italiana. Recomendamos usar las reglas por cocina solo como complemento,
+validado con una prueba A/B.
+
+\section{Conclusiones y recomendaciones para producto}
 
 \begin{enumerate}
-\item Crear tres secciones en la app: ``Comida rápida y ligera'', ``Proyectos de fin de semana'' y ``Postres muy calóricos''.
-\item Mostrar las calorías del total de la receta, no por porción.
-\item Mostrar la calificación solo cuando la receta tenga al menos cinco reseñas.
+\item \textbf{Clasificador:} sugerir la categoría postre al publicar una receta y permitir que la persona la confirme o corrija. Mostrar la cocina como sugerencia editable que se pueda omitir.
+\item \textbf{Perfiles:} crear las secciones ``Comida rápida y ligera'', ``Proyectos de fin de semana'' y ``Postres muy calóricos''. Mostrar las calorías del total de la receta y la calificación solo con al menos cinco reseñas.
+\item \textbf{Recomendador:} usar reglas generadas con FP-Growth (soporte 0,1~\%, confianza 10~\%, lift $\geq$ 2), ordenar por confianza, no sugerir nunca sal ni agua y mostrar el porcentaje como explicación. Antes del lanzamiento, unificar sinónimos de ingredientes.
 \end{enumerate}
 
 \section{Limitaciones}
 
-PCA explica solo el 54 \% de la variación, K-means asume grupos más definidos de los que hay, y las calificaciones se basan en pocas reseñas.
+El clasificador y el recomendador se evaluaron con recetas de Food.com y no con recetas de la app. PCA explica solo el 54~\% de la variación, K-means asume grupos más definidos de los que hay y las calificaciones se basan en pocas reseñas. La normalización mínima deja como ingredientes distintos variantes como \texttt{flour} y \texttt{all-purpose flour}, de modo que el recomendador puede sugerir una variante de algo que el usuario ya tiene.
 
-\section{Herramientas de IA}
+\section{Uso de herramientas de IA}
 
-Se usó Claude (Anthropic) para orientar el código y la redacción. El código fue corrido y revisado por el grupo.
-
-Para la Parte 1, usamos ChatGPT y ChatGPT Work para analizar el enunciado, organizar el desarrollo, inspeccionar los datos y el código existente, elaborar y revisar el código de preparación, entrenamiento y evaluación, diseñar verificaciones y visualizaciones, e interpretar los resultados y redactar la documentación. Las métricas y las gráficas proceden de ejecuciones reales sobre los datos de Food.com.
+Juan Sebastián Pérez usó Claude para orientar el código y la redacción. Miguel Ángel Uribe usó ChatGPT y ChatGPT Work para analizar el enunciado, organizar el desarrollo, inspeccionar los datos y el código existente, elaborar y revisar el código de preparación, entrenamiento y evaluación, diseñar verificaciones y visualizaciones, e interpretar los resultados y redactar la documentación. Víctor Manuel Murillo Goyes usó Claude para desarrollar el código de la Parte 3 (reglas de asociación y recomendador) y su evaluación, integrar el notebook final y redactar el informe. Todas las métricas y gráficas provienen de ejecuciones reales sobre los datos de Food.com, y el grupo revisó el código.
 
 \end{document}
